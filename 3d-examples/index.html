@@ -270,15 +270,22 @@ const dot = dotTexture();
   const tilt = new THREE.Group(), spin = new THREE.Group();
   tilt.add(spin); s.scene.add(tilt);
 
-  const D = small ? 1400 : 2600, gp = new Float32Array(D * 3), off = Math.PI * (3 - Math.sqrt(5));
+  /* Land dots: a precomputed mask (from Natural Earth land data) over 4200 evenly spread points */
+  const MASK = atob("AAABISGgJITCBNgYgQN5ZraN9tbfnnr/e3vqb03t7am5PSen5s6cmpKz83Jizs3ImXk7IWfn7aycnZOzc3JeTs7bWTk5K2fn5KycHRUzcnJeTI6KGTk5Kydn5YycGJUTsmJORszKGRkxJydkxKyMmBcTMmJWTMiLSRkhKyZl5aSMlJSTMlJSTkrKSRkpKCclpaiIlJSTklJQDkpKQVEpKQUlpaQMlJSgsFBSBkpKSVgoKwFBpSQElJWAsFASAkpKQSgoCwEhoSgEhJSAkFAQAkJCQQgqKQEhKSAEhaSAEBRSgkJTQAgKSQEhKCAFhaAAEBSCAkBQACoKQQEgKAAVgaAAFBSAikBQASoKQAGoKBAVgaBCFJSIglFRAApCQIEoKAEFI6AAFISAClFQAgpCRAEoKAEFoKAAFISAAlBQIApAQQEoCBEFoqBQHICIAlBQKApERIEoABEFoqBQFIiIAlEAKApERIGoEBEFoqJQFIiIAlEhKApERIGoEBAFIkJAFAiIAlEhIAoExIAoEBAFIkIAFAiIABEgAAoEQAAIEAABAEAABAiAAAAgAAIAQAAAAAIBAEAAAACBAAAAAACAQAAAAAABAAAAAACAAAAAAAAAQAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlJCQElJSXFpLS/v5eT8/v+/9/b3/");
+  const D = 4200, off = Math.PI * (3 - Math.sqrt(5));
+  const land = [], sea = [];
   for (let i = 0; i < D; i++) {
     const y = 1 - (i / (D - 1)) * 2, rr = Math.sqrt(1 - y * y), th = off * i;
-    gp.set([Math.cos(th) * rr * R, y * R, Math.sin(th) * rr * R], i * 3);
+    const p = [Math.cos(th) * rr * R, y * R, Math.sin(th) * rr * R];
+    const isLand = (MASK.charCodeAt(i >> 3) >> (i & 7)) & 1;
+    if (isLand) land.push(...p); else if (!small || i % 2) sea.push(...p);
   }
-  const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(gp, 3));
-  spin.add(new THREE.Points(gg, new THREE.PointsMaterial({ size: 1.8, color: 0x6F84F0, transparent: true, opacity: 0.55 })));
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(land, 3));
+  spin.add(new THREE.Points(lg, new THREE.PointsMaterial({ size: 2.4, color: 0x9DB0FF })));
+  const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.Float32BufferAttribute(sea, 3));
+  spin.add(new THREE.Points(sg2, new THREE.PointsMaterial({ size: 1.3, color: 0x3A4A8C, transparent: true, opacity: 0.45 })));
   spin.add(new THREE.Mesh(new THREE.SphereGeometry(R * 0.985, 48, 48), new THREE.MeshBasicMaterial({ color: 0x0E1224 })));
-  const lineMat = new THREE.LineBasicMaterial({ color: 0x3A4A8C, transparent: true, opacity: 0.35 });
+  const lineMat = new THREE.LineBasicMaterial({ color: 0x3A4A8C, transparent: true, opacity: 0.15 });
   for (let lat = -60; lat <= 60; lat += 30) {
     const pts = []; for (let lon = 0; lon <= 360; lon += 6) pts.push(ll(lat, lon, R * 1.002));
     spin.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat));
@@ -311,9 +318,15 @@ const dot = dotTexture();
   const arcs = [];
   for (let i = 0; i < cities.length - 1; i++) {
     const a = ll(cities[i].lat, cities[i].lon, R), b = ll(cities[i+1].lat, cities[i+1].lon, R);
-    const mid = a.clone().add(b).multiplyScalar(0.5).normalize().multiplyScalar(R * (1.25 + 0.12 * i));
-    const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
-    const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(80));
+    /* great-circle path that lifts off the surface in the middle */
+    const an = a.clone().normalize(), bn = b.clone().normalize(), omega = Math.acos(an.dot(bn));
+    const pts = [];
+    for (let k = 0; k <= 80; k++) {
+      const t = k / 80, sa = Math.sin((1 - t) * omega) / Math.sin(omega), sb = Math.sin(t * omega) / Math.sin(omega);
+      const v = an.clone().multiplyScalar(sa).add(bn.clone().multiplyScalar(sb)).normalize();
+      pts.push(v.multiplyScalar(R * (1.01 + (0.18 + 0.1 * omega) * (i === 1 ? 1.5 : 1) * Math.sin(Math.PI * t))));
+    }
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
     geo.setDrawRange(0, 0);
     const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: i === 2 ? 0xE8B04B : 0xA9B6FF }));
     spin.add(line); arcs.push({ geo, drawn: 0 });
