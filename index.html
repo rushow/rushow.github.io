@@ -163,8 +163,8 @@
         <div class="about-grid">
           <div class="about-photo">
             <picture>
-              <source srcset="assets/img/moman-khan.webp" type="image/webp">
-              <img src="assets/img/moman-khan.jpg" width="200" height="200" alt="Portrait of Md Moman Ul Haque Khan">
+              <source srcset="assets/img/moman-khan-sm.webp 480w, assets/img/moman-khan.webp 800w" sizes="(max-width: 47rem) 13rem, 17rem" type="image/webp">
+              <img src="assets/img/moman-khan.jpg" srcset="assets/img/moman-khan-sm.jpg 480w, assets/img/moman-khan.jpg 800w" sizes="(max-width: 47rem) 13rem, 17rem" width="800" height="1000" alt="Md Moman Ul Haque Khan in a navy suit at the University of Regina">
             </picture>
           </div>
           <div class="about-text">
@@ -671,7 +671,15 @@
 
     <!-- Contact -->
     <section class="section dark" id="contact" aria-labelledby="contact-h">
-      <div class="container">
+      <div class="container contact-layout">
+        <figure class="contact-photo">
+          <picture>
+            <source srcset="assets/img/moman-portrait-bw.webp" type="image/webp">
+            <img src="assets/img/moman-portrait-bw.jpg" width="720" height="900" loading="lazy" decoding="async" alt="Black-and-white portrait of Md Moman Ul Haque Khan in glasses, with stripes of sunlight across his face">
+          </picture>
+          <figcaption>Photo: Arif Samy Photography</figcaption>
+        </figure>
+        <div class="contact-main">
         <div class="section-head">
           <p class="eyebrow">Contact</p>
           <h2 id="contact-h">I’d love to hear from you</h2>
@@ -690,6 +698,7 @@
             <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-location"/></svg></span>
             <span><span class="ci-label">Location</span>Regina, Saskatchewan, Canada</span>
           </div>
+        </div>
         </div>
       </div>
     </section>
