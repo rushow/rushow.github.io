@@ -94,7 +94,7 @@ async function start() {
       hero.camera.position.y += (-hero.my * 40 - hero.camera.position.y) * 0.04;
       hero.camera.lookAt(0, 0, -100);
       const drift = Math.max(0, Math.sin(t * 0.5));
-      const yBase = small ? -150 : -170;
+      const yBase = small ? -112 : -120;  // about 90% of the way down the hero
       for (let i = 0; i < M; i++) {
         u[i] += 0.0015; if (u[i] > 1) u[i] -= 1;
         const k = Math.min(1, Math.max(0, (u[i] - 0.55) / 0.2));
