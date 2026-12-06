@@ -102,6 +102,23 @@
     box.addEventListener('close', function () { img.removeAttribute('src'); photos[current].focus(); });
   }
 
+  // 3D tilt: cards and photos lean toward the pointer, with a soft light reflection.
+  // Only for mouse or trackpad users who haven't asked for reduced motion.
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.querySelectorAll('.card, .lang-card, .photo-grid .ph').forEach(function (el) {
+      el.classList.add('tilt');
+      el.addEventListener('pointermove', function (e) {
+        var r = el.getBoundingClientRect();
+        var px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+        el.classList.add('is-tilting');
+        el.style.transform = 'perspective(900px) rotateX(' + ((0.5 - py) * 10).toFixed(2) + 'deg) rotateY(' + ((px - 0.5) * 12).toFixed(2) + 'deg)';
+        el.style.setProperty('--gx', (px * 100) + '%');
+        el.style.setProperty('--gy', (py * 100) + '%');
+      });
+      el.addEventListener('pointerleave', function () { el.classList.remove('is-tilting'); el.style.transform = ''; });
+    });
+  }
+
   var year = document.getElementById('year');
   if (year) year.textContent = new Date().getFullYear();
 })();
