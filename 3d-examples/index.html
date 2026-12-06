@@ -324,7 +324,7 @@ const dot = dotTexture();
     for (let k = 0; k <= 80; k++) {
       const t = k / 80, sa = Math.sin((1 - t) * omega) / Math.sin(omega), sb = Math.sin(t * omega) / Math.sin(omega);
       const v = an.clone().multiplyScalar(sa).add(bn.clone().multiplyScalar(sb)).normalize();
-      pts.push(v.multiplyScalar(R * (1.01 + (0.18 + 0.1 * omega) * (i === 1 ? 1.5 : 1) * Math.sin(Math.PI * t))));
+      pts.push(v.multiplyScalar(R * (1.01 + (0.08 + 0.06 * omega) * (i === 1 ? 1.6 : 1) * Math.sin(Math.PI * t))));
     }
     const geo = new THREE.BufferGeometry().setFromPoints(pts);
     geo.setDrawRange(0, 0);
