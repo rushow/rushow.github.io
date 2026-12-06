@@ -1,4 +1,5 @@
-// 3D effects: a live starfield with a drifting data stream in the hero, and a
+// 3D effects: a live starfield in the hero with your name drawn in stars, a
+// drifting data stream and a warp as you scroll away, and a
 // slowly rotating neural-network mesh behind Research. Three.js loads only
 // after the page has finished loading, and nothing runs for visitors who
 // prefer reduced motion or whose browser has no WebGL. Without it, the
@@ -59,11 +60,16 @@ async function start() {
     return s;
   }
 
-  /* Hero: 3D stars over the photo, with a gold data stream that bends now and then */
+  /* Hero: 3D stars over the photo, your name drawn in stars, a gold data stream
+     that bends now and then, and a warp into the page as you scroll down */
   const heroSection = document.querySelector('.hero');
   const hero = heroSection && setup(heroSection, 55);
   if (hero) {
-    hero.camera.position.z = 320;
+    const CAM_Z = 320, FOV = 55;
+    hero.camera.position.z = CAM_Z;
+    const additive = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+
+    // Background stars
     const N = small ? 1100 : 2600;
     const pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) {
@@ -73,15 +79,78 @@ async function start() {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const stars = new THREE.Points(g, new THREE.PointsMaterial({ size: 3, map: dot, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const stars = new THREE.Points(g, new THREE.PointsMaterial({ size: 3, map: dot, vertexColors: true, ...additive }));
     hero.scene.add(stars);
 
+    // Data stream
     const M = small ? 220 : 460;
     const sp = new Float32Array(M * 3), u = new Float32Array(M), off = new Float32Array(M);
     for (let i = 0; i < M; i++) { u[i] = Math.random(); off[i] = (Math.random() - 0.5) * 18; }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-    const stream = new THREE.Points(sg, new THREE.PointsMaterial({ size: 3.6, map: dot, color: 0xE8B04B, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const stream = new THREE.Points(sg, new THREE.PointsMaterial({ size: 3.6, map: dot, color: 0xE8B04B, opacity: 0.85, ...additive }));
     hero.scene.add(stream);
+
+    // Warp streaks, seen only while scrolling out of the hero
+    const W = small ? 500 : 1000, wp = new Float32Array(W * 3), ws = new Float32Array(W * 6);
+    for (let i = 0; i < W; i++) wp.set([(Math.random() - 0.5) * 900, (Math.random() - 0.5) * 600, -Math.random() * 1400], i * 3);
+    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.BufferAttribute(ws, 3));
+    const warp = new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0xDDE4FF, transparent: true, opacity: 0 }));
+    hero.scene.add(warp);
+
+    // Your name, drawn in stars over the real heading (which stays in the page for
+    // search engines and screen readers, and shows again if anything fails)
+    const h1 = document.getElementById('hero-name');
+    let nameGeo = null, namePts = null, target = null, vel = null, npos = null, nCount = 0, k = 1;
+    const worldH = 2 * CAM_Z * Math.tan(FOV * Math.PI / 360);
+    async function buildName() {
+      if (!h1) return;
+      await document.fonts.ready;
+      const hr = heroSection.getBoundingClientRect(), r = h1.getBoundingClientRect();
+      const cs = getComputedStyle(h1), fs = parseFloat(cs.fontSize);
+      if (r.height > fs * 1.6 || r.width < 10) return;  // the name wraps onto two lines: keep plain text
+      k = worldH / hr.height;
+      const c = document.createElement('canvas'); c.width = Math.ceil(r.width); c.height = Math.ceil(r.height);
+      const x2 = c.getContext('2d');
+      x2.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+      if ('letterSpacing' in x2) x2.letterSpacing = cs.letterSpacing;
+      x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillStyle = '#fff';
+      x2.fillText(h1.textContent.trim(), c.width / 2, c.height / 2 + fs * 0.04);
+      const data = x2.getImageData(0, 0, c.width, c.height).data;
+      let step = small ? 3 : 4;
+      const pts = [];
+      for (let y = 0; y < c.height; y += step) for (let x = 0; x < c.width; x += step) {
+        if (data[(y * c.width + x) * 4 + 3] > 140) {
+          pts.push(((x + r.left - hr.left) - hr.width / 2) * k, -((y + r.top - hr.top) - hr.height / 2) * k, (Math.random() - 0.5) * 6);
+        }
+      }
+      const count = pts.length / 3;
+      if (!count) return;
+      if (!namePts) {
+        nCount = count; target = new Float32Array(pts); vel = new Float32Array(count * 3); npos = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          const rr = 300 + Math.random() * 500, t = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+          npos.set([rr * Math.sin(ph) * Math.cos(t), rr * Math.sin(ph) * Math.sin(t) * 0.6, rr * Math.cos(ph) - 250], i * 3);
+        }
+        const ncol = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) ncol.set(Math.random() < 0.1 ? [1, 0.8, 0.45] : [1, 1, 1], i * 3);
+        nameGeo = new THREE.BufferGeometry();
+        nameGeo.setAttribute('position', new THREE.BufferAttribute(npos, 3)); nameGeo.setAttribute('color', new THREE.BufferAttribute(ncol, 3));
+        namePts = new THREE.Points(nameGeo, new THREE.PointsMaterial({ size: step * 1.5 * k, map: dot, vertexColors: true, ...additive }));
+        hero.scene.add(namePts);
+        h1.classList.add('is-starred');
+      } else {
+        // after a resize: reuse the particles, just give them new places
+        for (let i = 0; i < nCount; i++) { const j = (i % count) * 3; target[i * 3] = pts[j]; target[i * 3 + 1] = pts[j + 1]; target[i * 3 + 2] = pts[j + 2]; }
+        namePts.material.size = step * 1.5 * k;
+      }
+    }
+    setTimeout(buildName, 1000);  // after the heading’s entrance animation
+    let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(buildName, 300); });
+
+    const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit = new THREE.Vector3();
+    let pointerIn = false;
+    heroSection.addEventListener('pointerenter', () => { pointerIn = true; });
+    heroSection.addEventListener('pointerleave', () => { pointerIn = false; });
 
     const clock = new THREE.Clock();
     let first = true;
@@ -89,20 +158,59 @@ async function start() {
       requestAnimationFrame(loop);
       if (!hero.visible || document.hidden) return;
       const t = clock.getElapsedTime();
+      const sc = Math.min(1, Math.max(0, scrollY / Math.max(1, heroSection.offsetHeight)));  // 0 at top, 1 once past the hero
+
       stars.rotation.y += 0.0003;
+      stars.material.opacity = 1 - sc * 0.6;
       hero.camera.position.x += (hero.mx * 60 - hero.camera.position.x) * 0.04;
       hero.camera.position.y += (-hero.my * 40 - hero.camera.position.y) * 0.04;
       hero.camera.lookAt(0, 0, -100);
+      hero.camera.rotateZ(sc * 0.18);
+
+      // data stream
+      stream.material.opacity = 0.85 * (1 - sc);
       const drift = Math.max(0, Math.sin(t * 0.5));
-      const yBase = small ? -112 : -120;  // about 90% of the way down the hero
+      const yBase = small ? -112 : -120;
       for (let i = 0; i < M; i++) {
         u[i] += 0.0015; if (u[i] > 1) u[i] -= 1;
-        const k = Math.min(1, Math.max(0, (u[i] - 0.55) / 0.2));
+        const kk = Math.min(1, Math.max(0, (u[i] - 0.55) / 0.2));
         sp[i * 3] = -480 + 960 * u[i];
-        sp[i * 3 + 1] = yBase + Math.sin(u[i] * 7 + t * 0.8) * 14 + off[i] + k * drift * 80;
+        sp[i * 3 + 1] = yBase + Math.sin(u[i] * 7 + t * 0.8) * 14 + off[i] + kk * drift * 80;
         sp[i * 3 + 2] = 40 + off[i] * 1.5;
       }
       sg.attributes.position.needsUpdate = true;
+
+      // warp: streaks speed up and lengthen as you scroll
+      warp.material.opacity = Math.min(1, sc * 1.6);
+      if (sc > 0.01) {
+        const speed = 4 + sc * 40, len = 4 + sc * 140;
+        for (let i = 0; i < W; i++) {
+          let z = wp[i * 3 + 2] + speed; if (z > CAM_Z) z = -1400;
+          wp[i * 3 + 2] = z;
+          ws.set([wp[i * 3], wp[i * 3 + 1], z, wp[i * 3], wp[i * 3 + 1], z - len], i * 6);
+        }
+        wg.attributes.position.needsUpdate = true;
+      }
+
+      // name: each star springs toward its place in the letters; the pointer pushes them away;
+      // scrolling sends them flying past the camera
+      if (namePts) {
+        let mx = 1e9, my = 1e9;
+        if (pointerIn && sc < 0.05) { ray.setFromCamera({ x: hero.mx * 2, y: -hero.my * 2 }, hero.camera); if (ray.ray.intersectPlane(plane, hit)) { mx = hit.x; my = hit.y; } }
+        const rad = 70 * k, rad2 = rad * rad, spread = 1 + sc * 2.5, lift = sc * 700;
+        for (let i = 0; i < nCount; i++) {
+          const j = i * 3;
+          const tx = target[j] * spread, ty = target[j + 1] * spread, tz = target[j + 2] + lift;
+          let ax = (tx - npos[j]) * 0.012, ay = (ty - npos[j + 1]) * 0.012, az = (tz - npos[j + 2]) * 0.012;
+          const dx = npos[j] - mx, dy = npos[j + 1] - my, d2 = dx * dx + dy * dy;
+          if (d2 < rad2) { const f = (rad2 - d2) / rad2 * 0.18; ax += dx * f; ay += dy * f; }
+          vel[j] = (vel[j] + ax) * 0.86; vel[j + 1] = (vel[j + 1] + ay) * 0.86; vel[j + 2] = (vel[j + 2] + az) * 0.86;
+          npos[j] += vel[j]; npos[j + 1] += vel[j + 1]; npos[j + 2] += vel[j + 2];
+        }
+        nameGeo.attributes.position.needsUpdate = true;
+        namePts.material.opacity = 1 - sc;
+      }
+
       hero.renderer.render(hero.scene, hero.camera);
       if (first) { first = false; hero.canvas.classList.add('is-ready'); heroSection.classList.add('has-3d'); }
     })();

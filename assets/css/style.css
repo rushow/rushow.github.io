@@ -103,6 +103,8 @@ a { color: var(--accent-text); text-underline-offset: .18em; }
                             image-set(url("../img/hero-sm.webp") type("image/webp"), url("../img/hero.jpg") type("image/jpeg")); }
 }
 .hero-inner { padding-block: 7rem 6rem; position: relative; z-index: 1; }
+/* the name is drawn in stars by effects-3d.js; the real heading stays for search and screen readers */
+.hero h1.is-starred { color: transparent; text-shadow: none; }
 
 /* 3D layers (assets/js/effects-3d.js): canvases fade in once Three.js has drawn */
 .fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity 1.4s ease; }
@@ -288,6 +290,35 @@ a { color: var(--accent-text); text-underline-offset: .18em; }
 .project h3 { font-size: 1.2rem; }
 .project p { color: var(--muted); }
 .project-group { margin-top: clamp(2.75rem, 5vw, 3.5rem); }
+
+/* Flip cards: the front shows the headline result, the back how it was built */
+.flip-card { display: block; perspective: 1400px; cursor: pointer; border-radius: var(--radius); }
+.flip-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.flip-inner { display: grid; height: 100%; transform-style: preserve-3d; transition: transform .75s cubic-bezier(.2,.7,.2,1); }
+.flip-card .face { grid-area: 1 / 1; display: flex; flex-direction: column; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip-card .back { transform: rotateY(180deg); background: #1E2550; border-color: #2E3870; color: #fff; justify-content: center; gap: .9rem; }
+.flip-card .back p { color: rgba(255,255,255,.86); margin: 0; }
+.flip-card .back .back-title { font-family: var(--head); font-weight: 700; color: #fff; font-size: 1.1rem; }
+.flip-card .back .chips { margin: 0; }
+.flip-card .back .chips li { background: rgba(255,255,255,.12); color: #fff; }
+.flip-card .back .pub-link { color: #C3CDFF; margin-top: 0; }
+.project .flip-stat { font-family: var(--head); font-weight: 700; font-size: clamp(2.2rem, 4vw, 2.9rem); line-height: 1.05; color: var(--gold-text); margin: .25rem 0 .2rem; }
+.flip-cap { margin: 0 0 1.25rem; font-size: .95rem; }
+.flip-card .front h3 { margin-bottom: auto; }
+.flip-hint { margin: 1.25rem 0 0; font-family: var(--head); font-weight: 500; font-size: .8rem; color: var(--muted); }
+@media (hover: hover) { .flip-card:hover .flip-inner { transform: rotateY(180deg); } }
+.flip-card:focus-within .flip-inner, .flip-card.flipped .flip-inner { transform: rotateY(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .flip-inner, .flip-card:hover .flip-inner, .flip-card:focus-within .flip-inner, .flip-card.flipped .flip-inner { transform: none; display: flex; flex-direction: column; gap: .75rem; }
+  .flip-card .face { grid-area: auto; }
+  .flip-card .back { transform: none; }
+  .flip-hint { display: none; }
+}
+
+/* Odometer numbers in the band (built by main.js) */
+.odo-col { display: inline-block; height: 1em; overflow: hidden; vertical-align: top; -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); }
+.odo-strip { display: flex; flex-direction: column; }
+.odo-strip span { display: block; height: 1em; }
 .project .project-meta { font-family: var(--head); font-weight: 500; font-size: .78rem; letter-spacing: .02em; color: var(--gold-text); margin: 0 0 .45rem; }
 
 /* Quote */
@@ -383,10 +414,31 @@ a.contact-item:hover { border-color: var(--accent); transform: translateY(-2px);
 .ci-label { display: block; font-family: var(--head); font-weight: 500; font-size: .8rem; color: rgba(255,255,255,.6); }
 
 /* Footer */
-.site-footer { background: #0F0F11; color: rgba(255,255,255,.65); padding-block: 1.75rem; font-size: .92rem; }
+.site-footer { background: #0F0F11; color: rgba(255,255,255,.65); padding-block: 1rem 1.75rem; font-size: .92rem; }
+
+/* Constellation of profile links */
+.constellation { position: relative; height: 260px; margin-bottom: .5rem; }
+.constellation ul { list-style: none; margin: 0; padding: 0; }
+.constellation li { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); z-index: 1; }
+.c-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.c-lines line { stroke: #A9B6FF; stroke-opacity: .3; stroke-width: 1.2; transition: stroke .25s, stroke-opacity .25s; }
+.c-lines line.is-lit { stroke: #E8B04B; stroke-opacity: .9; }
+.c-star { display: grid; justify-items: center; gap: .35rem; color: #fff; text-decoration: none; }
+.c-dot { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.25); box-shadow: 0 0 22px rgba(169,182,255,.35); font-size: 1.05rem; transition: transform .25s, background-color .25s, color .25s, box-shadow .25s; }
+.c-label { font-family: var(--head); font-weight: 500; font-size: .72rem; color: rgba(255,255,255,.6); white-space: nowrap; transition: color .25s; }
+.c-star:hover .c-dot, .c-star:focus-visible .c-dot { transform: scale(1.15); background: var(--gold); color: #15151A; box-shadow: 0 0 34px rgba(232,176,75,.75); }
+.c-star:hover .c-label, .c-star:focus-visible .c-label { color: #fff; }
+.c-star:focus-visible { outline: none; }
+.c-twinkle { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; pointer-events: none; animation: twinkle 3.2s ease-in-out infinite; }
+@keyframes twinkle { 50% { opacity: .1; } }
+@media (max-width: 47rem) {
+  .constellation { height: 300px; }
+  .c-dot { width: 2.6rem; height: 2.6rem; font-size: .95rem; }
+  .c-label { font-size: .66rem; }
+}
+@media (prefers-reduced-motion: reduce) { .c-twinkle { animation: none; } }
 .footer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 .footer-row p { margin: 0; }
-.social.small a { width: 2.25rem; height: 2.25rem; font-size: .95rem; }
 .to-top { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--accent); color: #fff; }
 
 /* Responsive */
